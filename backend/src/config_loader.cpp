@@ -103,6 +103,57 @@ ModelConfig ModelConfig::loadFromFile(const std::string& path) {
             if (sj.contains("clickhouse_connection")) cfg.clickhouse_connection = sj["clickhouse_connection"];
         }
 
+        if (j.contains("mpc_controller")) {
+            auto& mj = j["mpc_controller"];
+            if (mj.contains("horizon")) cfg.mpc_horizon = mj["horizon"];
+            if (mj.contains("dt")) cfg.mpc_dt = mj["dt"];
+            if (mj.contains("cavitation_weight")) cfg.mpc_cavitation_weight = mj["cavitation_weight"];
+            if (mj.contains("power_weight")) cfg.mpc_power_weight = mj["power_weight"];
+            if (mj.contains("opening_weight")) cfg.mpc_opening_weight = mj["opening_weight"];
+            if (mj.contains("min_opening")) cfg.mpc_min_opening = mj["min_opening"];
+            if (mj.contains("max_opening")) cfg.mpc_max_opening = mj["max_opening"];
+            if (mj.contains("min_power")) cfg.mpc_min_power = mj["min_power"];
+            if (mj.contains("max_power")) cfg.mpc_max_power = mj["max_power"];
+            if (mj.contains("opening_rate_limit")) cfg.mpc_opening_rate_limit = mj["opening_rate_limit"];
+            if (mj.contains("power_rate_limit")) cfg.mpc_power_rate_limit = mj["power_rate_limit"];
+            if (mj.contains("max_iterations")) cfg.mpc_max_iterations = mj["max_iterations"];
+            if (mj.contains("learning_rate")) cfg.mpc_learning_rate = mj["learning_rate"];
+        }
+
+        if (j.contains("robot_path_planner")) {
+            auto& rj = j["robot_path_planner"];
+            if (rj.contains("fatigue_threshold")) cfg.robot_fatigue_threshold = rj["fatigue_threshold"];
+            if (rj.contains("grind_depth_mm")) cfg.robot_grind_depth_mm = rj["grind_depth_mm"];
+            if (rj.contains("weld_thickness_mm")) cfg.robot_weld_thickness_mm = rj["weld_thickness_mm"];
+            if (rj.contains("inspect_speed_mm_s")) cfg.robot_inspect_speed_mm_s = rj["inspect_speed_mm_s"];
+            if (rj.contains("grind_speed_mm_s")) cfg.robot_grind_speed_mm_s = rj["grind_speed_mm_s"];
+            if (rj.contains("weld_speed_mm_s")) cfg.robot_weld_speed_mm_s = rj["weld_speed_mm_s"];
+            if (rj.contains("blade_radius_mm")) cfg.robot_blade_radius_mm = rj["blade_radius_mm"];
+            if (rj.contains("blade_chord_mm")) cfg.robot_blade_chord_mm = rj["blade_chord_mm"];
+        }
+
+        if (j.contains("plant_scheduler")) {
+            auto& pj = j["plant_scheduler"];
+            if (pj.contains("num_turbines")) cfg.mip_num_turbines = pj["num_turbines"];
+            if (pj.contains("min_power_per_turbine")) cfg.mip_min_power_per_turbine = pj["min_power_per_turbine"];
+            if (pj.contains("max_power_per_turbine")) cfg.mip_max_power_per_turbine = pj["max_power_per_turbine"];
+            if (pj.contains("startup_cost")) cfg.mip_startup_cost = pj["startup_cost"];
+            if (pj.contains("cavitation_penalty")) cfg.mip_cavitation_penalty = pj["cavitation_penalty"];
+            if (pj.contains("max_branches")) cfg.mip_max_branches = pj["max_branches"];
+            if (pj.contains("optimality_gap")) cfg.mip_optimality_gap = pj["optimality_gap"];
+        }
+
+        if (j.contains("acoustic_signature")) {
+            auto& aj2 = j["acoustic_signature"];
+            if (aj2.contains("feature_dim")) cfg.acoustic_feature_dim = aj2["feature_dim"];
+            if (aj2.contains("embedding_dim")) cfg.acoustic_embedding_dim = aj2["embedding_dim"];
+            if (aj2.contains("learning_rate")) cfg.acoustic_learning_rate = aj2["learning_rate"];
+            if (aj2.contains("train_epochs")) cfg.acoustic_train_epochs = aj2["train_epochs"];
+            if (aj2.contains("cluster_k")) cfg.acoustic_cluster_k = aj2["cluster_k"];
+            if (aj2.contains("confidence_threshold")) cfg.acoustic_confidence_threshold = aj2["confidence_threshold"];
+            if (aj2.contains("max_signatures")) cfg.acoustic_max_signatures = aj2["max_signatures"];
+        }
+
         std::cout << "Config loaded from: " << path << std::endl;
     } catch (const json::exception& e) {
         std::cerr << "Error parsing config: " << e.what() << std::endl;

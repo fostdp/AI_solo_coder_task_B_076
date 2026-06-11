@@ -3,6 +3,10 @@ import { Turbine3DViewer, BLADE_COUNT } from './turbine_3d_viewer.js';
 import { BladeDetailPanel, formatDuration, stageBadgeHTML, severityBadgeHTML } from './blade_detail.js';
 import { initWaterfallGL, updateWaterfallData, renderWaterfall, drawWaterfallOverlay, cleanupWaterfallGL, createWaterfallWorker, MAX_SLICES } from './webglRenderer.js';
 import { generateTurbineStatuses, generateSpectrumData, generateWaterfallData, generateCavitationHistory, generateAlarms, generateFatigueInfo } from './mockData.js';
+import { renderCavitationControllerPanel } from './cavitation_controller_panel.js';
+import { renderRobotPlannerPanel, startRobotPlannerAnimation, stopRobotPlannerAnimation } from './robot_planner_panel.js';
+import { renderPlantSchedulerPanel } from './plant_scheduler_panel.js';
+import { renderAcousticFingerprintPanel, physicalTypeLabel, physicalTypeColor } from './acoustic_fingerprint_panel.js';
 
 var state = {
     currentPage: 'dashboard',
@@ -49,6 +53,14 @@ function resolveInitialRoute() {
         state.selectedTurbine = parseInt(parts[1]) || 1;
     } else if (hash === 'alarms') {
         state.currentPage = 'alarms';
+    } else if (hash === 'guide_vane') {
+        state.currentPage = 'guide_vane';
+    } else if (hash === 'robot') {
+        state.currentPage = 'robot';
+    } else if (hash === 'scheduler') {
+        state.currentPage = 'scheduler';
+    } else if (hash === 'acoustic') {
+        state.currentPage = 'acoustic';
     } else {
         state.currentPage = 'dashboard';
     }
@@ -104,6 +116,18 @@ function renderPage() {
             break;
         case 'alarms':
             renderAlarmsPage(content);
+            break;
+        case 'guide_vane':
+            renderGuideVanePage(content);
+            break;
+        case 'robot':
+            renderRobotPage(content);
+            break;
+        case 'scheduler':
+            renderSchedulerPage(content);
+            break;
+        case 'acoustic':
+            renderAcousticPage(content);
             break;
         default:
             renderDashboard(content);
@@ -167,6 +191,18 @@ function updateHeaderTitle() {
             break;
         case 'alarms':
             title.textContent = '告警管理';
+            break;
+        case 'guide_vane':
+            title.textContent = '调节联动控制';
+            break;
+        case 'robot':
+            title.textContent = '水下机器人检修';
+            break;
+        case 'scheduler':
+            title.textContent = '多机组优化调度';
+            break;
+        case 'acoustic':
+            title.textContent = '声纹特征诊断';
             break;
     }
 }
@@ -642,6 +678,114 @@ function renderAlarmsPage(container) {
             renderTable();
         });
     });
+}
+
+function generateMockGuideVaneCommands() {
+    var cmds = [];
+    for (var i = 1; i <= 6; i++) {
+        cmds.push({
+            turbine_id: i,
+            timestamp_ms: Date.now(),
+            current_opening: 0.4 + Math.random() * 0.3,
+            target_opening: 0.5 + Math.random() * 0.2,
+            current_power: 120 + Math.random() * 80,
+            target_power: 130 + Math.random() * 60,
+            current_cavitation: Math.random() * 0.6,
+            predicted_cavitation: Math.random() * 0.3,
+            active: Math.random() > 0.5
+        });
+    }
+    return cmds;
+}
+
+function generateMockRobotPlans() {
+    var plans = [];
+    for (var i = 1; i <= 6; i++) {
+        var waypoints = [];
+        for (var b = 1; b <= 3; b++) {
+            for (var z = 1; z <= 3; z++) {
+                waypoints.push({
+                    blade_id: b, zone_id: z,
+                    x: (b / 3) * 1200 * Math.cos(z * 0.3),
+                    y: (b / 3) * 1200 * Math.sin(z * 0.3),
+                    z: z * 2500 / 3,
+                    action: Math.random() > 0.6 ? (Math.random() > 0.5 ? 1 : 2) : 0,
+                    duration_s: 30 + Math.random() * 120,
+                    depth_mm: Math.random() > 0.5 ? 2.0 : 0
+                });
+            }
+        }
+        plans.push({
+            turbine_id: i,
+            timestamp_ms: Date.now(),
+            waypoints: waypoints,
+            estimated_duration_h: 2 + Math.random() * 6,
+            priority: 0.3 + Math.random() * 0.7
+        });
+    }
+    return plans;
+}
+
+function generateMockPlantSchedule() {
+    var sched = { timestamp_ms: Date.now(), total_demand_mw: 900, total_cavitation_risk: 0.15, total_efficiency: 0.88, turbine_schedules: [] };
+    for (var i = 1; i <= 6; i++) {
+        sched.turbine_schedules.push({
+            turbine_id: i,
+            assigned_power: 100 + Math.random() * 150,
+            predicted_cavitation_risk: 0.05 + Math.random() * 0.3,
+            is_running: true,
+            efficiency: 0.8 + Math.random() * 0.15
+        });
+    }
+    return sched;
+}
+
+function generateMockAcousticSigs() {
+    var sigs = [];
+    var types = [1, 1, 2, 2, 3, 4];
+    var labels = ['云空化', '云空化', '片空化', '片空化', '超空化', '未知'];
+    for (var i = 0; i < 20; i++) {
+        var feats = [];
+        for (var f = 0; f < 32; f++) feats.push(Math.random() * 2 - 0.5);
+        sigs.push({
+            id: i + 1,
+            physical_type: types[i % types.length],
+            spectral_features: feats,
+            label: labels[i % labels.length],
+            confidence: 0.5 + Math.random() * 0.5,
+            timestamp_ms: Date.now() - i * 60000
+        });
+    }
+    return sigs;
+}
+
+function generateMockCentroids() {
+    return [[0.2, -0.1, 0.3], [-0.3, 0.2, -0.1], [0.1, 0.3, 0.1], [0.0, 0.0, 0.0]];
+}
+
+function renderGuideVanePage(container) {
+    var commands = generateMockGuideVaneCommands();
+    renderCavitationControllerPanel(container, commands, true, true);
+}
+
+function renderRobotPage(container) {
+    var plans = generateMockRobotPlans();
+    renderRobotPlannerPanel(container, plans, true, 2.0);
+}
+
+function renderSchedulerPage(container) {
+    var schedule = generateMockPlantSchedule();
+    renderPlantSchedulerPanel(container, schedule, function(demand) {
+        var updated = generateMockPlantSchedule();
+        updated.total_demand_mw = demand;
+        renderPlantSchedulerPanel(container, updated, arguments.callee);
+    });
+}
+
+function renderAcousticPage(container) {
+    var sigs = generateMockAcousticSigs();
+    var centroids = generateMockCentroids();
+    renderAcousticFingerprintPanel(container, sigs, centroids, false, true);
 }
 
 window._appNavigate = navigate;

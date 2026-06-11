@@ -169,6 +169,128 @@ void ApiServer::registerRoutes() {
                 return true;
             });
     });
+
+    server_->Get("/api/guide_vane/commands", [this](const httplib::Request&, httplib::Response& res) {
+        res.set_header("Content-Type", "application/json");
+        if (guide_vane_commands_cb_) {
+            auto cmds = guide_vane_commands_cb_();
+            json arr = json::array();
+            for (const auto& c : cmds) {
+                arr.push_back(json::parse(serializeGuideVaneCommand(c)));
+            }
+            res.set_content(arr.dump(), "application/json");
+        } else {
+            res.set_content("[]", "application/json");
+        }
+    });
+
+    server_->Get(R"(/api/guide_vane/(\d+))", [this](const httplib::Request& req, httplib::Response& res) {
+        res.set_header("Content-Type", "application/json");
+        int tid = std::stoi(req.matches[1]);
+        if (guide_vane_single_cb_) {
+            auto cmd = guide_vane_single_cb_(static_cast<uint8_t>(tid));
+            res.set_content(serializeGuideVaneCommand(cmd), "application/json");
+        } else {
+            res.set_content("{}", "application/json");
+        }
+    });
+
+    server_->Get("/api/robot/paths", [this](const httplib::Request&, httplib::Response& res) {
+        res.set_header("Content-Type", "application/json");
+        if (robot_paths_cb_) {
+            auto plans = robot_paths_cb_();
+            json arr = json::array();
+            for (const auto& p : plans) {
+                arr.push_back(json::parse(serializeRobotPathPlan(p)));
+            }
+            res.set_content(arr.dump(), "application/json");
+        } else {
+            res.set_content("[]", "application/json");
+        }
+    });
+
+    server_->Get(R"(/api/robot/(\d+)/path)", [this](const httplib::Request& req, httplib::Response& res) {
+        res.set_header("Content-Type", "application/json");
+        int tid = std::stoi(req.matches[1]);
+        if (robot_path_single_cb_) {
+            auto plan = robot_path_single_cb_(static_cast<uint8_t>(tid));
+            res.set_content(serializeRobotPathPlan(plan), "application/json");
+        } else {
+            res.set_content("{}", "application/json");
+        }
+    });
+
+    server_->Get("/api/plant/schedule", [this](const httplib::Request&, httplib::Response& res) {
+        res.set_header("Content-Type", "application/json");
+        if (plant_schedule_cb_) {
+            auto schedule = plant_schedule_cb_();
+            res.set_content(serializePlantSchedule(schedule), "application/json");
+        } else {
+            res.set_content("{}", "application/json");
+        }
+    });
+
+    server_->Post("/api/plant/optimize", [this](const httplib::Request& req, httplib::Response& res) {
+        res.set_header("Content-Type", "application/json");
+        try {
+            auto body = json::parse(req.body);
+            float demand = body.value("demand_mw", 900.0f);
+            if (plant_schedule_optimize_cb_) {
+                auto schedule = plant_schedule_optimize_cb_(demand);
+                res.set_content(serializePlantSchedule(schedule), "application/json");
+            } else {
+                res.set_content("{\"error\":\"no handler\"}", "application/json");
+            }
+        } catch (const std::exception& e) {
+            res.status = 400;
+            res.set_content("{\"error\":\"invalid request\"}", "application/json");
+        }
+    });
+
+    server_->Get("/api/acoustic/signatures", [this](const httplib::Request&, httplib::Response& res) {
+        res.set_header("Content-Type", "application/json");
+        if (acoustic_signatures_cb_) {
+            auto sigs = acoustic_signatures_cb_();
+            json arr = json::array();
+            for (const auto& s : sigs) {
+                arr.push_back(json::parse(serializeAcousticSignature(s)));
+            }
+            res.set_content(arr.dump(), "application/json");
+        } else {
+            res.set_content("[]", "application/json");
+        }
+    });
+
+    server_->Get("/api/acoustic/centroids", [this](const httplib::Request&, httplib::Response& res) {
+        res.set_header("Content-Type", "application/json");
+        if (acoustic_centroids_cb_) {
+            auto centroids = acoustic_centroids_cb_();
+            json arr = json::array();
+            for (const auto& c : centroids) {
+                arr.push_back(c);
+            }
+            res.set_content(arr.dump(), "application/json");
+        } else {
+            res.set_content("[]", "application/json");
+        }
+    });
+
+    server_->Post("/api/acoustic/classify", [this](const httplib::Request& req, httplib::Response& res) {
+        res.set_header("Content-Type", "application/json");
+        try {
+            auto body = json::parse(req.body);
+            std::vector<float> features = body["features"];
+            if (acoustic_classify_cb_) {
+                auto result = acoustic_classify_cb_(features);
+                res.set_content(serializeAcousticClusterResult(result), "application/json");
+            } else {
+                res.set_content("{\"error\":\"no handler\"}", "application/json");
+            }
+        } catch (const std::exception& e) {
+            res.status = 400;
+            res.set_content("{\"error\":\"invalid request\"}", "application/json");
+        }
+    });
 }
 
 std::string ApiServer::serializeCavitationStatus(const CavitationStatus& status) {
@@ -226,6 +348,81 @@ std::string ApiServer::serializeAlarmRecord(const AlarmRecord& alarm) {
     j["threshold_value"] = alarm.threshold_value;
     j["iec61850_sent"] = alarm.iec61850_sent;
     j["maintenance_advice"] = alarm.maintenance_advice;
+    return j.dump();
+}
+
+std::string ApiServer::serializeGuideVaneCommand(const GuideVaneCommand& cmd) {
+    json j;
+    j["turbine_id"] = static_cast<int>(cmd.turbine_id);
+    j["timestamp_ms"] = cmd.timestamp_ms;
+    j["current_opening"] = cmd.current_opening;
+    j["target_opening"] = cmd.target_opening;
+    j["current_power"] = cmd.current_power;
+    j["target_power"] = cmd.target_power;
+    j["current_cavitation"] = cmd.current_cavitation;
+    j["predicted_cavitation"] = cmd.predicted_cavitation;
+    j["active"] = cmd.active;
+    return j.dump();
+}
+
+std::string ApiServer::serializeRobotPathPlan(const RobotPathPlan& plan) {
+    json j;
+    j["turbine_id"] = static_cast<int>(plan.turbine_id);
+    j["timestamp_ms"] = plan.timestamp_ms;
+    j["estimated_duration_h"] = plan.estimated_duration_h;
+    j["priority"] = plan.priority;
+    json waypoints = json::array();
+    for (const auto& wp : plan.waypoints) {
+        waypoints.push_back({
+            {"blade_id", static_cast<int>(wp.blade_id)},
+            {"zone_id", static_cast<int>(wp.zone_id)},
+            {"x", wp.x}, {"y", wp.y}, {"z", wp.z},
+            {"action", static_cast<int>(wp.action)},
+            {"duration_s", wp.duration_s},
+            {"depth_mm", wp.depth_mm}
+        });
+    }
+    j["waypoints"] = waypoints;
+    return j.dump();
+}
+
+std::string ApiServer::serializePlantSchedule(const PlantSchedule& schedule) {
+    json j;
+    j["timestamp_ms"] = schedule.timestamp_ms;
+    j["total_demand_mw"] = schedule.total_demand_mw;
+    j["total_cavitation_risk"] = schedule.total_cavitation_risk;
+    j["total_efficiency"] = schedule.total_efficiency;
+    json turbs = json::array();
+    for (const auto& ts : schedule.turbine_schedules) {
+        turbs.push_back({
+            {"turbine_id", static_cast<int>(ts.turbine_id)},
+            {"assigned_power", ts.assigned_power},
+            {"predicted_cavitation_risk", ts.predicted_cavitation_risk},
+            {"is_running", ts.is_running},
+            {"efficiency", ts.efficiency}
+        });
+    }
+    j["turbine_schedules"] = turbs;
+    return j.dump();
+}
+
+std::string ApiServer::serializeAcousticSignature(const AcousticSignature& sig) {
+    json j;
+    j["id"] = sig.id;
+    j["physical_type"] = static_cast<int>(sig.physical_type);
+    j["spectral_features"] = sig.spectral_features;
+    j["label"] = sig.label;
+    j["confidence"] = sig.confidence;
+    j["timestamp_ms"] = sig.timestamp_ms;
+    return j.dump();
+}
+
+std::string ApiServer::serializeAcousticClusterResult(const AcousticClusterResult& result) {
+    json j;
+    j["assigned_type"] = static_cast<int>(result.assigned_type);
+    j["distance_to_centroid"] = result.distance_to_centroid;
+    j["confidence"] = result.confidence;
+    j["centroid_features"] = result.centroid_features;
     return j.dump();
 }
 
@@ -295,4 +492,40 @@ void ApiServer::setConfigHandler(ConfigCallback cb) {
 
 void ApiServer::setRealtimeHandler(RealtimeCallback cb) {
     realtime_cb_ = std::move(cb);
+}
+
+void ApiServer::setGuideVaneCommandsHandler(GuideVaneCommandCallback cb) {
+    guide_vane_commands_cb_ = std::move(cb);
+}
+
+void ApiServer::setGuideVaneSingleHandler(GuideVaneSingleCallback cb) {
+    guide_vane_single_cb_ = std::move(cb);
+}
+
+void ApiServer::setRobotPathsHandler(RobotPathCallback cb) {
+    robot_paths_cb_ = std::move(cb);
+}
+
+void ApiServer::setRobotPathSingleHandler(RobotPathSingleCallback cb) {
+    robot_path_single_cb_ = std::move(cb);
+}
+
+void ApiServer::setPlantScheduleHandler(PlantScheduleCallback cb) {
+    plant_schedule_cb_ = std::move(cb);
+}
+
+void ApiServer::setPlantScheduleOptimizeHandler(PlantScheduleOptimizeCallback cb) {
+    plant_schedule_optimize_cb_ = std::move(cb);
+}
+
+void ApiServer::setAcousticSignaturesHandler(AcousticSignaturesCallback cb) {
+    acoustic_signatures_cb_ = std::move(cb);
+}
+
+void ApiServer::setAcousticClassifyHandler(AcousticClassifyCallback cb) {
+    acoustic_classify_cb_ = std::move(cb);
+}
+
+void ApiServer::setAcousticCentroidsHandler(AcousticCentroidsCallback cb) {
+    acoustic_centroids_cb_ = std::move(cb);
 }

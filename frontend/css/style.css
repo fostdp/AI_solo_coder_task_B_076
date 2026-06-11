@@ -18,6 +18,13 @@
   --alarm-info: #3498DB;
   --alarm-warning: #F39C12;
   --alarm-critical: #E74C3C;
+  --acoustic-cloud: #3498DB;
+  --acoustic-sheet: #E67E22;
+  --acoustic-supercav: #E74C3C;
+  --acoustic-unknown: #95A5A6;
+  --action-inspect: #00D4FF;
+  --action-grind: #F39C12;
+  --action-weld: #E74C3C;
 
   --sidebar-width: 240px;
   --sidebar-collapsed-width: 64px;
@@ -736,5 +743,107 @@ body {
 
   .detail-panel {
     width: 100%;
+  }
+
+  .guide-vane-gauge {
+    position: relative;
+    width: 100px;
+    height: 60px;
+    margin: 0 auto;
+  }
+
+  .mpc-active-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .mpc-active-badge.on {
+    background: rgba(0, 212, 255, 0.15);
+    color: var(--accent);
+    border: 1px solid rgba(0, 212, 255, 0.3);
+    animation: pulse-glow 2s ease-in-out infinite;
+  }
+
+  .mpc-active-badge.off {
+    background: rgba(85, 102, 136, 0.15);
+    color: var(--text-muted);
+    border: 1px solid rgba(85, 102, 136, 0.3);
+  }
+
+  .demand-slider {
+    width: 100%;
+    height: 6px;
+    -webkit-appearance: none;
+    appearance: none;
+    background: var(--border);
+    border-radius: 3px;
+    outline: none;
+  }
+
+  .demand-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    box-shadow: 0 0 8px var(--accent-glow);
+  }
+
+  .optimize-btn {
+    background: linear-gradient(135deg, var(--accent), #0099CC);
+    color: #fff;
+    border: none;
+    padding: 10px 24px;
+    border-radius: var(--radius-md);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    font-family: var(--font-sans);
+  }
+
+  .optimize-btn:hover {
+    box-shadow: 0 0 20px var(--accent-glow);
+    transform: translateY(-1px);
+  }
+
+  .scatter-dot {
+    transition: r 0.15s ease;
+  }
+
+  .acoustic-type-legend {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .acoustic-type-legend span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .acoustic-type-legend .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  .classify-result {
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 16px;
+    margin-top: 12px;
   }
 }

@@ -242,3 +242,77 @@ INSERT INTO sensor_config (sensor_id, turbine_id, sensor_type, location, blade_i
 (18, 1, 'accelerometer',  'blade_channel',       2,    1,    1000, 100.0,  '2025-01-10'),
 (19, 1, 'accelerometer',  'blade_channel',       2,    2,    1000, 100.0,  '2025-01-10'),
 (20, 1, 'accelerometer',  'draft_tube',          4,    1,    1000, 100.0,  '2025-01-10');
+
+CREATE TABLE IF NOT EXISTS guide_vane_command
+(
+    timestamp           DateTime64(3),
+    turbine_id          UInt8,
+    current_opening     Float32,
+    target_opening      Float32,
+    current_power       Float32,
+    target_power        Float32,
+    current_cavitation  Float32,
+    predicted_cavitation Float32,
+    active              UInt8
+)
+ENGINE = MergeTree()
+PARTITION BY toYYYYMM(timestamp)
+ORDER BY (turbine_id, timestamp)
+TTL timestamp + INTERVAL 90 DAY,
+    timestamp + INTERVAL 30 DAY TO VOLUME 'cold'
+SETTINGS index_granularity = 8192,
+    move_factor = 0.2,
+    storage_policy = 'tiered';
+
+CREATE TABLE IF NOT EXISTS robot_path_plan
+(
+    timestamp           DateTime64(3),
+    turbine_id          UInt8,
+    estimated_duration_h Float32,
+    priority            Float32,
+    waypoint_count      UInt32,
+    plan_data           String
+)
+ENGINE = MergeTree()
+PARTITION BY toYYYYMM(timestamp)
+ORDER BY (turbine_id, timestamp)
+TTL timestamp + INTERVAL 365 DAY,
+    timestamp + INTERVAL 90 DAY TO VOLUME 'cold'
+SETTINGS index_granularity = 8192,
+    move_factor = 0.2,
+    storage_policy = 'tiered';
+
+CREATE TABLE IF NOT EXISTS plant_schedule
+(
+    timestamp           DateTime64(3),
+    total_demand_mw     Float32,
+    total_cavitation_risk Float32,
+    total_efficiency    Float32,
+    schedule_data       String
+)
+ENGINE = MergeTree()
+PARTITION BY toYYYYMM(timestamp)
+ORDER BY (timestamp)
+TTL timestamp + INTERVAL 180 DAY,
+    timestamp + INTERVAL 60 DAY TO VOLUME 'cold'
+SETTINGS index_granularity = 8192,
+    move_factor = 0.2,
+    storage_policy = 'tiered';
+
+CREATE TABLE IF NOT EXISTS acoustic_signature
+(
+    timestamp           DateTime64(3),
+    signature_id        UInt64,
+    physical_type       Enum8('cloud' = 1, 'sheet' = 2, 'supercavitation' = 3, 'unknown' = 4),
+    label               String,
+    confidence          Float32,
+    feature_vector      Array(Float32)
+)
+ENGINE = MergeTree()
+PARTITION BY toYYYYMM(timestamp)
+ORDER BY (physical_type, timestamp)
+TTL timestamp + INTERVAL 365 DAY,
+    timestamp + INTERVAL 90 DAY TO VOLUME 'cold'
+SETTINGS index_granularity = 8192,
+    move_factor = 0.2,
+    storage_policy = 'tiered';
